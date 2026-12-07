@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relance WhatsApp FINDIN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: outil de travail calme et direct, pour une personne qui enchaîne 150 envois.
+   IDEA: une feuille d'émargement : une ligne par personne, cochée au fur et à mesure.
+   PICTURE: la liste elle-même, avec la barre de progression en tête.
+   COLOUR and TYPE: marine FINDIN dominant, blanc, orange FINDIN pour l'action ; Poppins.
+   LAYOUT: une colonne : message, liste à coller, progression, puis les lignes. */
+:root{color-scheme:light dark;--bg:light-dark(#F4F6FA,#0B1430);--card:light-dark(#FFFFFF,#13204A);--ink:light-dark(#102044,#EEF1F8);--mute:light-dark(#5D6884,#A7B0C8);--line:light-dark(#DDE2EC,#24325E);--navy:#102044;--or:#F7AD26;--wa:#1FAF5A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,Segoe UI,Arial,sans-serif;overflow-x:clip}
+header{background:var(--navy);color:#fff;padding:22px max(5vw,16px) 20px}
+header h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.1;font-weight:800}
+header p{margin:6px 0 0;color:#C9D1E4;max-width:62ch}
+main{max-width:860px;margin:0 auto;padding:20px max(4vw,16px) 60px}
+section{background:var(--card);border:1px solid var(--line);padding:18px;margin-bottom:16px}
+h2{margin:0 0 10px;font-size:18px;font-weight:800}
+textarea{width:100%;font:16px/1.5 Poppins,system-ui,sans-serif;color:var(--ink);background:transparent;border:2px solid var(--line);padding:10px}
+textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#msg{min-height:130px}#num{min-height:150px;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button,.go{font:600 15px Poppins,system-ui,sans-serif;min-height:44px;padding:10px 16px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.go{background:var(--wa);border-color:var(--wa);color:#fff}
+.main-go{background:var(--or);border-color:var(--or);color:#102044;font-weight:800}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.prog{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.prog b{font-size:40px;line-height:1;font-weight:800}
+.bar{height:10px;background:var(--line);margin:12px 0 4px}.bar i{display:block;height:100%;background:var(--or);width:0;transition:width .3s}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+li .n{width:3ch;color:var(--mute);font-size:14px}li .t{flex:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+li.ok .t{color:var(--mute);text-decoration:line-through}
+li.ok .go{background:transparent;color:var(--mute);border-color:var(--line)}
+.empty{color:var(--mute);padding:10px 0}
+.bad{color:#C0392B;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Relance WhatsApp</h1>
+  <p>Collez vos numéros, vérifiez le message, puis ouvrez chaque conversation : le texte est déjà écrit, il ne reste qu’à appuyer sur Envoyer dans WhatsApp.</p>
+</header>
+<main>
+  <section>
+    <h2>1. Le message</h2>
+    <textarea id="msg" aria-label="Message"></textarea>
+    <p class="note">Modifiable à tout moment. Il est gardé uniquement dans ce navigateur.</p>
+  </section>
+
+  <section>
+    <h2>2. Les numéros</h2>
+    <textarea id="num" aria-label="Numéros" placeholder="+243 970 000 000&#10;+243 990 000 000&#10;…"></textarea>
+    <div class="row"><button id="load" type="button">Charger la liste</button><span id="info" class="note"></span></div>
+    <p class="note">Un numéro par ligne, avec l’indicatif du pays (+243, +256…). La liste reste dans votre navigateur : elle n’est ni enregistrée sur cette page en ligne, ni visible par d’autres personnes.</p>
+  </section>
+
+  <section>
+    <h2>3. Les envois</h2>
+    <div class="prog"><b id="count">0</b><span id="total">sur 0 envoyés</span></div>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="row"><a id="next" class="go main-go" target="_blank" rel="noopener">Ouvrir le suivant</a><button id="reset" type="button">Tout remettre à zéro</button></div>
+    <div id="confirm" class="row" hidden><span>Remettre tous les numéros en « non envoyé » ?</span><button id="yes" type="button">Oui</button><button id="no" type="button">Non</button></div>
+    <ul id="list"></ul>
+  </section>
+</main>
+<script>
+{
+const DEF = "Bonjour ! Merci pour votre inscription au Goma Tech Showcase de FINDIN. Rendez-vous ce mercredi 9 décembre 2026, de 13h00 à 18h00, à l'Institut Mwanga (Collège Mwanga), Goma. Au programme : 15 solutions locales à découvrir en pitch et à tester. On vous attend !";
+const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const $ = (id) => document.getElementById(id);
+const msg = $('msg'), num = $('num');
+let nums = JSON.parse(get('nums', '[]'));
+let ok = new Set(JSON.parse(get('ok', '[]')));
+msg.value = get('msg', DEF);
+num.value = nums.join('\n');
+const clean = (s) => s.replace(/[^\d+]/g, '');
+const valid = (s) => /^\+\d{9,15}$/.test(s);
+const link = (n) => 'https://wa.me/' + n.replace(/\D/g, '') + '?text=' + encodeURIComponent(msg.value);
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const save = () => set('ok', JSON.stringify([...ok]));
+
+function render() {
+  const done = nums.filter((n) => ok.has(n)).length;
+  $('count').textContent = done;
+  $('total').textContent = 'sur ' + nums.length + ' envoyés';
+  $('fill').style.width = nums.length ? (done / nums.length * 100) + '%' : '0';
+  const nx = nums.find((n) => !ok.has(n));
+  const a = $('next');
+  if (nx) { a.href = link(nx); a.dataset.n = nx; a.textContent = 'Ouvrir le suivant : ' + nx; a.removeAttribute('aria-disabled'); }
+  else { a.removeAttribute('href'); a.dataset.n = ''; a.textContent = nums.length ? 'Tous les messages sont ouverts' : 'Chargez d’abord une liste'; a.setAttribute('aria-disabled', 'true'); }
+  $('list').innerHTML = nums.length ? nums.map((n, i) =>
+    '<li class="' + (ok.has(n) ? 'ok' : '') + '"><span class="n">' + (i + 1) + '</span><span class="t">' + esc(n) + '</span>' +
+    '<a class="go" target="_blank" rel="noopener" data-n="' + esc(n) + '" href="' + esc(link(n)) + '">' + (ok.has(n) ? 'Renvoyer' : 'Envoyer') + '</a></li>'
+  ).join('') : '<li class="empty">Aucun numéro chargé pour l’instant.</li>';
+}
+
+msg.addEventListener('input', () => { set('msg', msg.value); render(); });
+$('load').addEventListener('click', () => {
+  const lines = num.value.split(/\r?\n/).map(clean).filter(Boolean);
+  const bad = lines.filter((n) => !valid(n));
+  nums = [...new Set(lines.filter(valid))];
+  ok = new Set([...ok].filter((n) => nums.includes(n)));
+  set('nums', JSON.stringify(nums)); save();
+  const dup = lines.filter(valid).length - nums.length;
+  $('info').innerHTML = nums.length + ' numéros chargés' + (dup ? ', ' + dup + ' doublon(s) retiré(s)' : '') +
+    (bad.length ? ' · <span class="bad">' + bad.length + ' ligne(s) ignorée(s), format invalide</span>' : '');
+  render();
+});
+// Un clic sur un lien marque le numéro comme envoyé ; le lien s'ouvre normalement.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a.go');
+  if (!a || !a.dataset.n) return;
+  ok.add(a.dataset.n); save();
+  setTimeout(render, 150);
+});
+$('reset').addEventListener('click', () => { $('confirm').hidden = false; });
+$('no').addEventListener('click', () => { $('confirm').hidden = true; });
+$('yes').addEventListener('click', () => { ok = new Set(); save(); $('confirm').hidden = true; render(); });
+render();
+}
+</script>
+</body>
+</html>
